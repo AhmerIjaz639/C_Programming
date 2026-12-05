@@ -306,3 +306,36 @@ gcc -Wall -Wextra -o program program.c
 ```
 
 Each task folder contains its own README with a full explanation of the code.
+
+
+
+## Disclaimer & Community Contributions
+
+**Disclaimer:**  
+This project is provided for learning, exploration, and practical use. I do not guarantee that all code, documentation, implementations, or other materials in this repository are 100% correct, error-free, or complete.
+
+There may be bugs, logical errors, security issues, outdated information, or other flaws that have not yet been identified.
+
+**Found a Bug or Want to Improve Something?**
+
+Contributions are welcome!
+
+If you notice any mistakes, bugs, incorrect implementations, missing features, or areas for improvement, you are encouraged to:
+
+- Open an Issue describing the problem.
+- Suggest improvements.
+- Submit a Pull Request with a fix or enhancement.
+
+All contributions will be reviewed before being merged.
+
+**Contributor Recognition:**
+
+Contributors whose Pull Requests are accepted and merged will be credited by name in the project's README or Contributors section.
+
+Your contribution deserves recognition!
+
+Thank you to everyone who helps identify problems, improve code quality, and make this project better.
+
+---
+
+**Remember:** Contributions are welcome, but the project's original ownership and copyright remain with the original author, subject to the applicable contribution agreement.
