@@ -325,4 +325,12 @@ Thank you to everyone who helps identify problems, improve code quality, and mak
 
 ---
 
-**Remember:** Contributions are welcome, but the project's original ownership and copyright remain with the original author, subject to the applicable contribution agreement.
+**Remember:** Contributions are welcome, but the project's original ownership and copyright remain with the original author, subject to the terms in [CONTRIBUTING.md](CONTRIBUTING.md) and [LICENSE.md](LICENSE.md).
+
+## Project Policies
+
+- [Contributing](CONTRIBUTING.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security Policy](SECURITY.md)
+- [Changelog](CHANGELOG.md)
+- [License](LICENSE.md)
