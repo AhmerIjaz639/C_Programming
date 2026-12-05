@@ -1,17 +1,24 @@
 # C for Operating Systems: Lab Practice
 
-A collection of C programs that demonstrate core Linux operating system concepts: processes, process creation, program execution, inter-process communication, and libraries. Each task has its own folder with source code and a detailed README.
+A collection of C programs that demonstrate core Linux operating system concepts: processes, process creation, program execution, inter-process communication, synchronization, signals, network programming, remote procedure calls, and threads. Each task has its own folder with source code and a detailed README.
+
+The work is divided into two groups:
+
+- **Before Mids:** Tasks 1 to 6,14
+- **After Mids:** Tasks 7 to 13
 
 ## Download
 
-All tasks, code and explanations are also available as a single PDF for offline revision.
+The Before Mids tasks, with all code and explanations, are also available as a single PDF for offline revision.
 
 [![Download PDF](https://img.shields.io/badge/Download-PDF-blue?style=for-the-badge)](OS_Lab_Codes_Before_Mids.pdf?raw=true)
 
 Direct link: [OS_Lab_Codes_Before_Mids.pdf](OS_Lab_Codes_Before_Mids.pdf?raw=true)
 
 ## Repository Structure
-# Before Mids 
+
+### Before Mids
+
 | Folder | Topic | Main System Calls / Tools |
 | --- | --- | --- |
 | Task 1 | Process ID and Parent ID, Makefile | `getpid`, `getppid`, `make` |
@@ -20,27 +27,44 @@ Direct link: [OS_Lab_Codes_Before_Mids.pdf](OS_Lab_Codes_Before_Mids.pdf?raw=tru
 | Task 4 | Shared memory | `shmget`, `shmat`, `shmdt` |
 | Task 5 | Message queues | `msgget`, `msgsnd`, `msgrcv` |
 | Task 6 | Static library | `gcc -c`, `ar`, `-L`, `-l` |
+| Task 14 | Matrix addition with a thread pool | `pthread_mutex_*`, `pthread_cond_*` |
+
+### After Mids
+
+| Folder | Topic | Main System Calls / Tools |
+| --- | --- | --- |
+| Task 7 | System V semaphores (donut shop) | `semget`, `semctl`, `semop` |
+| Task 8 | Signals and signal masking | `sigaction`, `sigprocmask` |
+| Task 9 | Concurrent TCP server using `fork()` | `socket`, `bind`, `listen`, `accept`, `connect` |
+| Task 10 | Remote Procedure Call | `rpcgen`, `clnt_create` |
+| Task 11 | TCP client and socket inspection | `netstat`, `ss` |
+| Task 12 | Byte ordering (endianness) | `htons`, `ntohs`, `htonl`, `ntohl` |
+| Task 13 | Multithreaded server and dining philosophers | `pthread_create`, `recv`, `semtimedop` |
+
 
 ## Requirements
 
 - Linux or WSL
-- `gcc`
-- `make`
+- `gcc`, `make`
+- For Task 10: `rpcgen`, `libtirpc-dev`, `rpcbind`
+- For Task 11: `netstat` (package `net-tools`) or `ss`, and optionally `nc`
 
-## Concepts
+---
 
-### 1. Programs and Processes
+# Part 1: Before Mids Concepts
+
+## 1. Programs and Processes
 
 A program is an executable file on disk. A process is a program that is running in memory. The kernel tracks each process using a Process Control Block (PCB), which stores the PID, parent PID, state and memory information.
 
 - **PID:** unique number identifying a process.
 - **PPID:** PID of the process that created it. For programs started from a terminal, the parent is the shell.
 
-### 2. System Calls and Kernel Mode
+## 2. System Calls and Kernel Mode
 
-A system call is a request from a user program to the kernel. When one is made, the CPU switches from user mode to kernel mode, the kernel performs the work, and control returns to the program. Everything in this repository (`fork`, `exec`, `shmget`, `msgsnd`) is a system call or a thin wrapper around one.
+A system call is a request from a user program to the kernel. When one is made, the CPU switches from user mode to kernel mode, the kernel performs the work, and control returns to the program. Calls such as `fork`, `exec`, `shmget`, `msgsnd`, `semop` and `socket` are system calls or thin wrappers around them.
 
-### 3. Process Creation with fork()
+## 3. Process Creation with fork()
 
 `fork()` creates a copy of the calling process. It is called once and returns twice:
 
@@ -52,10 +76,10 @@ A system call is a request from a user program to the kernel. When one is made, 
 
 Parent and child continue from the same point but have separate memory.
 
-**Process fan:** the parent creates all children (`if (childpid <= 0) break;`).
-**Process chain:** each child creates the next one (`if (childpid > 0) break;`).
+- **Process fan:** the parent creates all children (`if (childpid <= 0) break;`).
+- **Process chain:** each child creates the next one (`if (childpid > 0) break;`).
 
-### 4. Waiting and Zombie Processes
+## 4. Waiting and Zombie Processes
 
 When a child exits, the kernel keeps a small record of it until the parent collects its exit status. If the parent never does, the child remains a zombie. `wait()` collects the status. To wait for all children use:
 
@@ -63,38 +87,37 @@ When a child exits, the kernel keeps a small record of it until the parent colle
 while (wait(NULL) > 0);
 ```
 
-### 5. Executing Programs with exec
+A server can also ignore `SIGCHLD` so the kernel cleans up children automatically.
 
-The `exec` family replaces the current process image with a new program. The PID stays the same. On success `exec` never returns; code after it runs only on failure. The usual pattern is `fork()` followed by `exec` in the child and `wait()` in the parent, which is how a shell runs commands.
+## 5. Executing Programs with exec
+
+The `exec` family replaces the current process image with a new program. The PID stays the same. On success `exec` never returns. The usual pattern is `fork()`, then `exec` in the child, then `wait()` in the parent, which is how a shell runs commands.
 
 ```c
 execl("/usr/bin/ls", "ls", "-l", NULL);   // NULL terminates the list
 ```
 
-### 6. Inter-Process Communication (IPC)
+## 6. Inter-Process Communication (IPC)
 
-Processes are isolated from each other, so the kernel provides IPC mechanisms. This repository covers two System V mechanisms.
+Processes are isolated from each other, so the kernel provides IPC mechanisms. Tasks 4, 5 and 7 cover three System V mechanisms.
 
-| Feature | Shared Memory | Message Queue |
-| --- | --- | --- |
-| Data model | Raw block of memory | Discrete typed messages |
-| Speed | Fastest | Slower (copied through kernel) |
-| Synchronization | None built in | Receiver blocks until a message arrives |
-| Selection | Not applicable | Receive by message type |
-| Key calls | `shmget`, `shmat`, `shmdt` | `msgget`, `msgsnd`, `msgrcv` |
+| Feature | Shared Memory | Message Queue | Semaphore |
+| --- | --- | --- | --- |
+| Purpose | Share data | Send messages | Synchronize access |
+| Data model | Raw block of memory | Discrete typed messages | A set of counters |
+| Speed | Fastest | Slower (copied through kernel) | Not for data transfer |
+| Synchronization | None built in | Receiver blocks until a message arrives | Provides it |
+| Key calls | `shmget`, `shmat`, `shmdt` | `msgget`, `msgsnd`, `msgrcv` | `semget`, `semctl`, `semop` |
 
-**Shared memory** maps one kernel-managed segment into several processes. Both sides use the same key. A struct can be stored directly by casting the attached pointer.
-
-**Message queues** store messages in the kernel. The message structure must begin with `long mtype`. The size given to `msgsnd` and `msgrcv` is the size of the data only. The type allows selective receiving, which gives a simple priority mechanism.
-
-Both are persistent: they remain in the kernel after the programs exit and must be removed manually.
+All System V IPC objects are persistent. They remain in the kernel after the programs exit and must be removed manually.
 
 ```bash
 ipcs -m / ipcrm -M <key>     # shared memory
 ipcs -q / ipcrm -Q <key>     # message queue
+ipcs -s / ipcrm -S <key>     # semaphore set
 ```
 
-### 7. Libraries and the Build Process
+## 7. Libraries and the Build Process
 
 A static library is an archive (`.a`) of object files. Its code is copied into the executable at link time.
 
@@ -106,35 +129,145 @@ gcc -o prog main.o -L. -lmymath          # link
 
 The file must be named `lib<name>.a` and linked with `-l<name>`.
 
-### 8. Makefiles
+## 8. Makefiles
 
 A Makefile describes targets, their dependencies and the commands to build them. Make rebuilds only what is out of date. Recipe lines must start with a TAB. `.PHONY` marks targets such as `run` and `clean` that do not correspond to files.
 
-## Quick Reference
+---
+
+# Part 2: After Mids Concepts
+
+## 9. Synchronization and Semaphores (Task 7)
+
+When several processes share a resource, access must be coordinated, or they can corrupt data or deadlock.
+
+A System V semaphore is a counter managed by the kernel, and it always comes as an array (a set). One `semop()` call can apply several operations atomically: either all succeed together, or the process sleeps until they can.
+
+`sem_op` meanings in `struct sembuf`:
+
+| Value | Meaning |
+| --- | --- |
+| Negative | Take that many. Sleep if not enough are available. |
+| Positive | Add that many. Wake waiting processes. |
+| Zero | Wait until the semaphore becomes exactly zero. |
+
+`union semun` must be defined by the program on Linux and is used with `semctl` commands such as `SETALL` and `GETALL`. The pattern `IPC_CREAT | IPC_EXCL` followed by a plain `semget` lets the first program initialize the set while later programs just connect to it.
+
+## 10. Signals (Task 8)
+
+A signal is a software interrupt sent to a process.
+
+| Signal | Number | Cause |
+| --- | --- | --- |
+| SIGINT | 2 | Ctrl+C |
+| SIGKILL | 9 | Force kill, cannot be caught or blocked |
+| SIGSEGV | 11 | Invalid memory access |
+| SIGALRM | 14 | Timer or `kill -ALRM` |
+
+- **Default action:** what the kernel does if the program does nothing (often terminate).
+- **Handler:** a function installed with `sigaction()` that runs instead.
+- **Blocking:** `sigprocmask()` holds signals back. A blocked signal becomes pending and is delivered when unblocked. It is not discarded.
+- Build signal sets with `sigemptyset`, `sigfillset`, `sigaddset`, `sigdelset`.
+
+## 11. TCP Sockets and Concurrent Servers (Tasks 9 and 11)
+
+A socket is a network endpoint that behaves like a file descriptor. TCP is reliable and connection oriented.
+
+| Side | Sequence |
+| --- | --- |
+| Server | `socket`, `bind`, `listen`, `accept`, `read`/`write`, `close` |
+| Client | `socket`, `connect`, `read`/`write`, `close` |
+
+A concurrent server creates a child process (or thread) for each client so it can serve many at once. After `fork()`, the child closes the listening socket and the parent closes the client socket.
+
+`netstat -tp` or `ss -tpa` shows live connections, their TCP states (`LISTEN`, `ESTABLISHED`, `TIME_WAIT`) and the owning process.
+
+## 12. Remote Procedure Call (Task 10)
+
+RPC lets a program call a function on another machine as if it were local. The programmer writes an interface file (`.x`), the server function and the client. `rpcgen` creates the client stub, the server skeleton, the data encoding code (XDR) and a header.
+
+- Server function name: `<procedure>_<version>_svc`, and it returns a pointer to a `static` result.
+- Client call name: `<procedure>_<version>`.
+- On modern Linux, compile with `-I/usr/include/tirpc` and link with `-ltirpc`. The `rpcbind` service must be running.
+
+## 13. Byte Ordering (Tasks 12 and 13)
+
+CPUs store multi-byte numbers in different orders. x86 is little-endian (low byte first). The network standard is big-endian (high byte first). Numbers must be converted before they are sent.
+
+| Function | Purpose | Size |
+| --- | --- | --- |
+| `htons` / `ntohs` | Host to network and back | 16 bits |
+| `htonl` / `ntohl` | Host to network and back | 32 bits |
+
+A 32-bit swap can also be written by hand with shifts and masks. When reading fixed-size data from a socket, use `recv(..., MSG_WAITALL)` so partial reads do not happen.
+
+## 14. Threads (Tasks 13 and 14)
+
+A thread is a lightweight unit of execution. Threads in one process share the same memory, so creating them is cheaper than creating processes, and they can share variables directly. Compile with `-pthread`.
+
+| Call | Purpose |
+| --- | --- |
+| `pthread_create` | Start a thread |
+| `pthread_join` | Wait for a thread to finish |
+| `pthread_detach` | Let the system clean up the thread when it ends |
+
+## 15. Mutexes and Condition Variables (Task 14)
+
+Shared data needs protection. A mutex allows one thread at a time into a critical section. A condition variable lets a thread sleep until a condition becomes true, instead of wasting CPU in a loop.
+
+| Call | Purpose |
+| --- | --- |
+| `pthread_mutex_lock` / `unlock` | Enter and leave a critical section |
+| `pthread_cond_wait` | Release the mutex, sleep, and re-lock when woken |
+| `pthread_cond_signal` | Wake one waiting thread |
+| `pthread_cond_broadcast` | Wake all waiting threads (used for shutdown) |
+
+Always wait inside a `while` loop that rechecks the condition. A thread pool combines these tools: a fixed set of workers, a shared task queue protected by a mutex, and condition variables to sleep and wake.
+
+## 16. Deadlock and the Dining Philosophers (Task 13)
+
+A deadlock happens when processes wait for each other in a circle. It needs mutual exclusion, hold and wait, no preemption, and circular wait. Breaking any one condition prevents it. In the dining philosophers problem, the last philosopher picks up the chopsticks in the opposite order, which removes the circular wait.
+
+---
+
+# Quick Reference
 
 | Need | Command |
 | --- | --- |
 | Compile with warnings | `gcc -Wall -Wextra -o out file.c` |
+| Compile with threads | `gcc -Wall -Wextra -pthread -o out file.c` |
+| Compile with math library | `gcc file.c -o out -lm` |
 | Find a program path | `which ls` |
 | Show shell PID | `echo $$` |
 | List processes | `ps`, `ps aux` |
+| Send a signal | `kill -INT <pid>`, `kill -ALRM <pid>` |
 | List shared memory | `ipcs -m` |
 | Remove shared memory | `ipcrm -M <key>` or `ipcrm -m <shmid>` |
 | List message queues | `ipcs -q` |
 | Remove message queue | `ipcrm -Q <key>` |
+| List semaphore sets | `ipcs -s` |
+| Remove semaphore set | `ipcrm -S <key>` |
+| Show TCP connections | `netstat -tp` or `ss -tpa` |
+| Generate RPC code | `rpcgen -C file.x` |
 | List archive contents | `ar t libname.a` |
 
 ## Common Error Checklist
 
-- Always check return values: `fork() == -1`, `shmget() == -1`, `shmat() == (void *)-1`, `msgget() == -1`.
+- Always check return values: `fork() == -1`, `shmget() == -1`, `shmat() == (void *)-1`, `msgget() == -1`, `semget() < 0`, `connect() < 0`.
 - Always `return 1;` after an argument validation failure.
 - Always terminate `execl` arguments with `NULL`.
-- Always `wait()` for every child.
+- Always `wait()` for every child, or ignore `SIGCHLD` in servers.
 - Use TAB characters in Makefiles.
 - Remove IPC objects after testing.
 - Print `pid_t` values with `(long)` and `%ld`.
+- Convert port numbers and other multi-byte network data with `htons` and `htonl`.
+- Use `-lm`, `-pthread` and `-ltirpc` where needed.
+- Remember that `sem_op = 0` waits for zero, so skip items with quantity 0.
+- Use `while`, not `if`, around `pthread_cond_wait`.
 
 ## Viva Questions
+
+### Before Mids
 
 1. Why does `fork()` return twice?
 2. What is the difference between a process fan and a process chain?
@@ -143,9 +276,24 @@ A Makefile describes targets, their dependencies and the commands to build them.
 5. Why does shared memory still exist after the writer exits?
 6. Why does `msgsnd` not include `mtype` in the size?
 7. What do `-L` and `-l` do in a link command?
-8. What does `ar rcs` do?
-9. What is a zombie process and how is it avoided?
-10. Why is shared memory faster than a message queue, and what does it lack?
+8. What is a zombie process and how is it avoided?
+
+### After Mids
+
+9. Why does a semaphore set allow all-or-nothing allocation?
+10. What are the three meanings of `sem_op`?
+11. Why is `IPC_CREAT | IPC_EXCL` used followed by a second `semget`?
+12. What is the difference between a blocked signal and an ignored signal?
+13. Why can SIGKILL not be handled?
+14. Why does the child close the listening socket after `fork()` in a server?
+15. Why must the result variable in an RPC server function be `static`?
+16. What does `rpcgen` generate?
+17. What are little-endian and big-endian, and what does `htons` do?
+18. What does `MSG_WAITALL` do?
+19. What is the difference between a process and a thread?
+20. What does `pthread_cond_wait` do with the mutex?
+21. Why is `pthread_cond_broadcast` used at shutdown of a thread pool?
+22. How does the asymmetric pickup prevent deadlock in the dining philosophers problem?
 
 ## How to Build Any Task
 
