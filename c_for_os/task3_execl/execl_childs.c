@@ -48,11 +48,11 @@ int main(void){
         return 1;
     }
 
-     if(childpid==0){
-        execl("/usr/bin/mv","mv","date.c","unseen",NULL);
-        perror("child 1 failed to exec ls ");
-        return 1;
-    }
+    //  if(childpid==0){
+    //     execl("/usr/bin/mv","mv","date.c","unseen",NULL);
+    //     perror("child 1 failed to exec ls ");
+    //     return 1;
+    // }
 
    while(wait(NULL)>0);   // i make 4 childs so instead of writing wait 4 times i use this loop 
     return 0; 
